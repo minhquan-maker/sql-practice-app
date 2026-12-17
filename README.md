@@ -1,9 +1,18 @@
 # SQL practice app (Hospital DB)
 
-8 mock sets (A-H), 8 questions each. Runs your SQL on an in-memory PostgreSQL (PGlite), checks it against the reference answer.
+12 mock sets (A-L), 8 questions each (3 easy, 3 medium, 2 hard). Your SQL runs on an in-memory
+PostgreSQL (PGlite) and is checked against the reference answer. Hints are in Vietnamese.
 
+Needs Node.js 18+.
+
+    git clone https://github.com/minhquan-maker/sql-practice-app.git
+    cd sql-practice-app
     npm install
-    sh start.command        # http://localhost:3131 ; other devices on the same WiFi use the printed IP
-    node server.mjs --test  # runs every reference answer
+    node server.mjs          # then open http://localhost:3131
 
-`questions.mjs` contains the answers. Data in `hospital.sql` is invented. No password: use on a trusted network only.
+macOS shortcut: `sh start.command` also opens the browser and lets other devices on the same
+WiFi join at the IP it prints. On any OS, share with others by running `HOST=0.0.0.0 node server.mjs`
+(Windows: `set HOST=0.0.0.0` first).
+
+`node server.mjs --test` runs every reference answer. `questions.mjs` contains the answers.
+Data in `hospital.sql` is invented. There is no password: use only on a trusted network.
