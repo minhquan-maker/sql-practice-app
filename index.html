@@ -1,0 +1,84 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>SQL mock test</title>
+<style>
+body{font:15px system-ui;margin:0;display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+nav{border-right:1px solid #ccc;padding:12px}nav button{display:block;width:100%;text-align:left;margin:2px 0}
+nav button.on{font-weight:700;background:#dde8ff}
+main{padding:16px;min-width:0}button{font:inherit;padding:5px 10px;cursor:pointer}
+textarea{width:100%;box-sizing:border-box;height:220px;font:14px Menlo,monospace;padding:8px}
+table{border-collapse:collapse;font-size:13px;margin-top:8px}td,th{border:1px solid #bbb;padding:2px 8px;text-align:left}
+#msg{margin:8px 0;font-weight:700;white-space:pre-wrap}.ok{color:#087a2f}.no{color:#b00020}
+#clock{font:700 22px Menlo,monospace}pre{background:#f4f4f4;padding:8px;white-space:pre-wrap;font-size:12px}
+</style>
+<nav><div id="clock">75:00</div><button id="start">Bắt đầu tính giờ</button> <button id="rst">Đặt lại</button><p id="score"></p><div id="list"></div></nav>
+<main>
+<h3 id="title"></h3><p id="text"></p>
+<textarea id="sql" spellcheck="false" placeholder="SELECT ..."></textarea>
+<p><button id="run">Run (⌘+Enter)</button> <button id="check">✓ Check</button> <button id="hint">Gợi ý</button> <button id="show">Đáp án</button></p>
+<pre id="ans" hidden></pre>
+<p id="h"></p><div id="msg"></div><div id="out"></div>
+<details open><summary>Schema</summary><pre>IComp(CompID, CompName, CompStreet, CompCity, CompState, CompPostcode, CompPhone, CompRep)
+Patient(PatID, PatFName, PatLName, PatGender, PatDOB, PatStreet, PatCity, PatState, PatPostcode, PatPhone, PatRDate, CompID)
+Staff(StaID, StaFName, StaLName, StaStreet, StaCity, StaState, StaPostcode, StaGender, StaPhone, StaDOB, StaSScale, StaCSalary, StaJType, StaSDate, StaType)
+Doctor(DocID, DocPager, DocSpecialty)      Nurse(NurID, NurPosition)
+Ward(WardNo, WardName, WardLoc, WardExt, WardCap)      Ward2014(như Ward)
+Drug(DrugNo, DrugName, DrugDesc, DrugDosg, DrugMethod, DrugPrice)      MCharges(MiscNo, MiscDesc, MiscPrice)
+PatMChart(PatCID, PatAdmDate, PatDisDate, PatSymp, PatDiag, PatID, WardNo, NurID, DocID)
+Bill(BillNo, BillDate, PatCID, PatID)      NurseWard(StartDate, Shift, EndDate, WardNo, NurID)
+PrescribedDrug(DrugAmt, UnitPDay, SDate, EDate, DrugNo, PatCID, PatID)      MiscItemsUsed(MiscAmt, MiscNo, PatCID, PatID)</pre></details>
+</main>
+<script>
+const $=id=>document.getElementById(id), store=localStorage;
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let Q, set='A', i=0;
+const key=()=>set+i;
+function draw(){
+  $('list').innerHTML=Object.keys(Q).map(s=>`<h4>Đề ${s}</h4>`+Q[s].map((q,n)=>
+    `<button data-s="${s}" data-i="${n}" class="${s===set&&n===i?'on':''}">${store['ok'+s+n]?'✅':'⬜'} Câu ${n+1} · ${q[0]}</button>`).join('')).join('')
+    +'<p><button id="reset">Xóa bài làm</button></p>';
+  $('score').textContent=`Đề ${set}: ${Q[set].filter((_,n)=>store['ok'+set+n]).length}/${Q[set].length} tick`;
+}
+function open_(){
+  $('title').textContent=`Đề ${set} · Câu ${i+1} (${Q[set][i][0]})`;
+  $('text').textContent=Q[set][i][1];
+  $('sql').value=store['sql'+key()]||'';
+  $('ans').hidden=true;
+  $('h').textContent=$('msg').textContent=$('out').innerHTML='';
+  draw();
+}
+async function send(check){
+  const at={set,i}, sql=$('sql').value;
+  if(!sql.trim())return;
+  const r=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sql,...at,check})})
+    .then(x=>x.json()).catch(()=>({error:'Server đã tắt. Chạy lại start.command.'}));
+  if(r.grade){ store['tried'+at.set+at.i]=1; if(r.grade.ok)store['ok'+at.set+at.i]=1; else delete store['ok'+at.set+at.i]; draw(); }
+  if(at.set!==set||at.i!==i)return;
+  $('msg').className=r.error||r.grade?.ok===false?'no':'ok';
+  $('msg').textContent=[r.grade&&(r.grade.ok?'✅ ':'❌ ')+r.grade.msg, r.error, r.rows&&r.rows.length+' dòng'].filter(Boolean).join('\n');
+  $('out').innerHTML=r.rows?'<table><tr>'+r.cols.map(c=>`<th>${esc(c)}</th>`).join('')+'</tr>'+r.rows.map(x=>'<tr>'+x.map(v=>`<td>${v===null?'<i>NULL</i>':esc(v)}</td>`).join('')+'</tr>').join('')+'</table>':'';
+}
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='reset'){ if(confirm('Xóa hết bài làm và tick trên trình duyệt?')){store.clear();open_();} return; }
+  set=b.dataset.s;i=+b.dataset.i;open_();};
+$('sql').oninput=()=>store['sql'+key()]=$('sql').value;
+$('sql').onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();send(false);}};
+$('run').onclick=()=>send(false);
+$('check').onclick=()=>send(true);
+$('hint').onclick=()=>$('h').textContent='💡 '+Q[set][i][2];
+$('show').onclick=async()=>{
+  if(!$('ans').hidden){$('ans').hidden=true;return;}  // bấm lần nữa để ẩn
+  $('ans').hidden=false;
+  if(!store['tried'+key()]){$('ans').textContent='Bấm ✓ Check ít nhất 1 lần trước đã.';return;}
+  const at=key(), r=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set,i,answer:true})}).then(x=>x.json());
+  if(at===key())$('ans').textContent=r.answer.replace(/ (FROM|WHERE|LEFT JOIN|(?<!LEFT )JOIN|GROUP BY|HAVING|ORDER BY) /g,'\n$1 ');
+};
+// Đồng hồ 75 phút: Bắt đầu / Tạm dừng / Tiếp tục. left = ms còn lại lúc dừng.
+let timer=0,left=75*60e3,last=0;
+const paint=ms=>{const s=Math.max(0,Math.ceil(ms/1000));$('clock').textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+function tick(){const l=left-(Date.now()-last);paint(l);
+  if(l<=0){clearInterval(timer);timer=0;left=0;$('start').textContent='Hết giờ';alert('Hết giờ!');}}
+$('start').onclick=()=>{
+  if(timer){clearInterval(timer);timer=0;left-=Date.now()-last;paint(left);$('start').textContent='Tiếp tục';}
+  else if(left>0){last=Date.now();timer=setInterval(tick,250);$('start').textContent='Tạm dừng';}};
+$('rst').onclick=()=>{clearInterval(timer);timer=0;left=75*60e3;paint(left);$('start').textContent='Bắt đầu tính giờ';};
+fetch('/q').then(r=>r.json()).then(q=>{Q=q;open_();});
+</script></html>
